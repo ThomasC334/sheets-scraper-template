@@ -11,12 +11,21 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
-def load(path: Path) -> dict[str, dict]:
-    """Read a scraper CSV into {url: row}, with numbers converted."""
+SYMBOLS = {"GBP": "£", "USD": "$", "EUR": "€"}
+
+
+def load(path: Path, usd_rate: float | None = None) -> dict[str, dict]:
+    """Read a scraper CSV into {url: row}, with numbers converted.
+
+    usd_rate converts every price to US dollars (e.g. 1.27 for GBP -> USD).
+    """
     with open(path, encoding="utf-8-sig", newline="") as f:
         out = {}
         for r in csv.DictReader(f):
             r["price"] = float(r["price"])
+            if usd_rate:
+                r["price"] = round(r["price"] * usd_rate, 2)
+                r["currency"] = "USD"
             r["rating"] = int(r["rating"])
             r["in_stock"] = r["in_stock"] == "True"
             out[r["url"]] = r
@@ -51,12 +60,12 @@ def compare(old: dict[str, dict], new: dict[str, dict]) -> Changes:
     return c
 
 
-def summary_text(c: Changes) -> str:
+def summary_text(c: Changes, symbol: str = "") -> str:
     lines = [f"{c.total} changes: {len(c.added)} new, {len(c.removed)} gone, "
              f"{len(c.price_changes)} price changes, {len(c.stock_changes)} stock changes"]
     for row, old, new in c.price_changes:
         pct = (new - old) / old * 100
-        lines.append(f"  {'DOWN' if new < old else 'UP  '} {pct:+.0f}%  {old:.2f} -> {new:.2f}  {row['title']}")
+        lines.append(f"  {'DOWN' if new < old else 'UP  '} {pct:+.0f}%  {symbol}{old:.2f} -> {symbol}{new:.2f}  {row['title']}")
     return "\n".join(lines)
 
 
@@ -79,7 +88,7 @@ def _bar_chart(rows: dict[str, dict]) -> str:
 def render_html(new: dict[str, dict], c: Changes, title: str = "Price watch") -> str:
     e = html.escape
     first = next(iter(new.values()), {})
-    cur = {"GBP": "£", "USD": "$", "EUR": "€"}.get(first.get("currency", "GBP"), "")
+    cur = SYMBOLS.get(first.get("currency", "USD"), "")
     prices = [r["price"] for r in new.values()]
     avg = sum(prices) / len(prices) if prices else 0
     in_stock = sum(r["in_stock"] for r in new.values())
@@ -131,10 +140,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--old", required=True)
     ap.add_argument("--new", required=True)
     ap.add_argument("--html", help="write a dashboard to this file")
+    ap.add_argument("--usd-rate", type=float, help="convert prices to US dollars at this rate, e.g. 1.27 for GBP")
     a = ap.parse_args(argv)
-    old, new = load(Path(a.old)), load(Path(a.new))
+    old, new = load(Path(a.old), a.usd_rate), load(Path(a.new), a.usd_rate)
     c = compare(old, new)
-    print(summary_text(c))
+    first = next(iter(new.values()), {})
+    print(summary_text(c, SYMBOLS.get(first.get("currency", ""), "")))
     if a.html:
         Path(a.html).write_text(render_html(new, c), encoding="utf-8")
         print(f"dashboard written to {a.html}")

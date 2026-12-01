@@ -54,6 +54,16 @@ class CompareTests(unittest.TestCase):
         self.assertIn("Products tracked", page)
         self.assertIn("<svg", page)
 
+    def test_usd_conversion(self):
+        usd = load(Path(self.tmp.name) / "new.csv", usd_rate=1.27)
+        self.assertEqual((usd["http://x/2"]["price"], usd["http://x/2"]["currency"]), (19.05, "USD"))
+        page = render_html(usd, compare(usd, usd))
+        self.assertIn("$", page)
+        self.assertNotIn("£", page)
+
+    def test_summary_shows_dollar_sign(self):
+        self.assertIn("$20.00 -> $15.00", summary_text(self.c, "$"))
+
     def test_empty_run_does_not_crash(self):
         page = render_html({}, compare({}, {}))
         self.assertIn("No price changes", page)

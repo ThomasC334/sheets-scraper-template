@@ -4,7 +4,7 @@
   <img src="https://img.shields.io/badge/python-3.10%2B-3776AB?style=flat-square" alt="Python 3.10+">
   <img src="https://img.shields.io/badge/dependencies-none-4ADE80?style=flat-square" alt="no dependencies">
   <img src="https://img.shields.io/badge/output-CSV%20%7C%20Google%20Sheets%20%7C%20Dashboard-F2A93B?style=flat-square" alt="outputs">
-  <img src="https://img.shields.io/badge/tests-23%20passing-4ADE80?style=flat-square" alt="23 tests passing">
+  <img src="https://img.shields.io/badge/tests-25%20passing-4ADE80?style=flat-square" alt="23 tests passing">
   <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT">
 </p>
 
@@ -30,11 +30,13 @@ Price drops in green, rises in red, new products, delisted products and sell-out
 ```bash
 python -m scraper.books --pages 3 --csv docs/run-1.csv      # 1. collect
 python -m scraper.report --old docs/run-1.csv \
-       --new docs/run-2.csv --html docs/report.html          # 2. compare + dashboard
+       --new docs/run-2.csv --usd-rate 1.27 --html docs/report.html  # 2. compare + dashboard
 python -m unittest                                           # 3. prove it works
 ```
 
-Demo target: [books.toscrape.com](https://books.toscrape.com), a public sandbox built for scraping practice.
+Demo target: [books.toscrape.com](https://books.toscrape.com), a public sandbox built for scraping practice. It lists
+prices in British pounds, so the report converts them to **US dollars** with `--usd-rate` (1.27 used here as an example
+rate; pass today's rate, or leave it off to keep the site's own currency).
 
 ## 🔁 How a run works
 
@@ -62,7 +64,8 @@ flowchart LR
 | 🚫 | A 404 fails fast | Doesn't waste time retrying what's gone |
 | ♻️ | De-duplicates by URL | Even if pagination loops back on itself |
 | ✂️ | Full titles from the link, not the `"A Light in the ..."` text | Clean data, no truncation |
-| 💷 | UTF-8 with BOM | Excel shows £, € and accents properly |
+| 💵 | `--usd-rate` converts any currency to US dollars | Reports in the money you think in |
+| 🔤 | UTF-8 with BOM | Excel shows $, €, £ and accents properly |
 | 🔒 | HTML-escapes everything in the dashboard | A product called `<script>` can't hijack your report |
 
 ## 📗 Send it to Google Sheets
@@ -86,7 +89,7 @@ Only scrape public data, follow the site's terms, and never collect personal inf
 </details>
 
 <details>
-<summary><b>🧪 What the 23 tests cover</b></summary>
+<summary><b>🧪 What the 25 tests cover</b></summary>
 
 Tests run against saved copies of real pages (first and last), so they're fast and never touch the site:
 
@@ -96,7 +99,7 @@ Tests run against saved copies of real pages (first and last), so they're fast a
 - retries with backoff, giving up, 404s not retried
 - CSV round-trips with symbols, Sheets needing credentials, robots.txt blocking
 - comparisons: new, gone, price up/down, sold out, unchanged runs, empty runs
-- dashboard escaping and rendering
+- converting prices to US dollars, dashboard escaping and rendering
 </details>
 
 <sub>About the demo data: the sandbox's prices never change, so `docs/run-2.csv` is made by
