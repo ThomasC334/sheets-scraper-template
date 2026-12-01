@@ -166,6 +166,19 @@ def scrape(
     return out
 
 
+DEFAULT_USD_RATE = 1.27  # example GBP -> USD rate for the demo site; pass today's rate with --usd-rate
+
+
+def to_usd(books: Iterable[Book], rate: float) -> list[Book]:
+    """Convert prices to US dollars. Books already in USD are left alone."""
+    out = []
+    for b in books:
+        if b.currency != "USD":
+            b = Book(b.title, round(b.price * rate, 2), "USD", b.rating, b.in_stock, b.url)
+        out.append(b)
+    return out
+
+
 def write_csv(books: Iterable[Book], path: Path) -> int:
     rows = [asdict(b) for b in books]
     with open(path, "w", newline="", encoding="utf-8-sig") as f:  # BOM so Excel shows £ and accents
@@ -198,12 +211,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--csv", default="books.csv")
     ap.add_argument("--sheet-url", help="Google Sheet URL to write to instead of only CSV")
     ap.add_argument("--creds", help="service account JSON file (keep it out of git)")
+    ap.add_argument("--usd-rate", type=float, default=DEFAULT_USD_RATE,
+                    help=f"convert prices to US dollars at this rate (default {DEFAULT_USD_RATE})")
     a = ap.parse_args(argv)
 
     if not allowed_by_robots(a.start):
         print(f"robots.txt disallows {a.start}; stopping.")
         return 2
-    books = scrape(a.start, max_pages=a.pages, delay=a.delay)
+    books = to_usd(scrape(a.start, max_pages=a.pages, delay=a.delay), a.usd_rate)
     n = write_csv(books, Path(a.csv))
     print(f"saved {n} books to {a.csv}")
     if a.sheet_url:

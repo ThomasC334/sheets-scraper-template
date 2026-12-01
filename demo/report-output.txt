@@ -1,7 +1,7 @@
 8 changes: 1 new, 1 gone, 5 price changes, 1 stock changes
-  DOWN -25%  $63.63 -> $47.73  Soumission
+  DOWN -25%  $63.63 -> $47.72  Soumission
   DOWN -10%  $66.41 -> $59.77  Scott Pilgrim's Precious Little Life (Scott Pilgrim #1)
   DOWN -15%  $22.77 -> $19.35  The Coming Woman: A Novel Based on the Life of the Infamous Feminist, Victoria Woodhull
-  UP   +12%  $68.87 -> $77.14  Sapiens: A Brief History of Humankind
+  UP   +12%  $68.87 -> $77.13  Sapiens: A Brief History of Humankind
   UP   +20%  $65.19 -> $78.23  Libertarianism for Beginners
 dashboard written to docs/report.html

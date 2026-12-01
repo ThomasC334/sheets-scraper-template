@@ -90,6 +90,23 @@ class FetchTests(unittest.TestCase):
         self.assertEqual(m.call_count, 1)
 
 
+class CurrencyTests(unittest.TestCase):
+    def test_converts_to_usd(self):
+        out = books.to_usd([Book("A", 10.0, "GBP", 3, True, "u")], 1.27)
+        self.assertEqual((out[0].price, out[0].currency), (12.7, "USD"))
+
+    def test_usd_left_alone(self):
+        b = Book("A", 10.0, "USD", 3, True, "u")
+        self.assertIs(books.to_usd([b], 1.27)[0], b)
+
+    def test_cli_saves_dollars_by_default(self):
+        with mock.patch.object(books, "allowed_by_robots", return_value=True),              mock.patch.object(books, "scrape", return_value=[Book("A", 10.0, "GBP", 3, True, "u")]),              tempfile.TemporaryDirectory() as d, mock.patch("builtins.print"):
+            p = Path(d) / "o.csv"
+            books.main(["--csv", str(p)])
+            row = next(csv.DictReader(open(p, encoding="utf-8-sig", newline="")))
+        self.assertEqual((row["price"], row["currency"]), ("12.7", "USD"))
+
+
 class OutputTests(unittest.TestCase):
     def test_csv_round_trip_keeps_symbols(self):
         rows = [Book("Café £ Guide", 1.5, "GBP", 5, False, "http://x/1")]
