@@ -1,65 +1,115 @@
-# Scraper to Google Sheets (template)
+<p align="center"><img src="docs/banner.png" alt="Website data, straight to your sheet" width="100%"></p>
 
-Collect product listings from a website into a CSV file or a Google Sheet, politely and reliably.
-Pure Python standard library; Google Sheets output is optional.
+<p align="center">
+  <img src="https://img.shields.io/badge/python-3.10%2B-3776AB?style=flat-square" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/dependencies-none-4ADE80?style=flat-square" alt="no dependencies">
+  <img src="https://img.shields.io/badge/output-CSV%20%7C%20Google%20Sheets%20%7C%20Dashboard-F2A93B?style=flat-square" alt="outputs">
+  <img src="https://img.shields.io/badge/tests-23%20passing-4ADE80?style=flat-square" alt="23 tests passing">
+  <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT">
+</p>
 
-Demo target: [books.toscrape.com](https://books.toscrape.com), a public sandbox made for scraping practice.
+> Somewhere, someone is opening 40 browser tabs every Monday to copy competitor prices into a spreadsheet. 😩
+>
+> This template does it for them: it collects the listings, spots what changed since last time, and draws a
+> dashboard, politely, without hammering the website.
 
-## Run it
+---
+
+## 📊 The dashboard
+
+One command turns two runs into this:
+
+<p align="center"><img src="docs/dashboard.png" alt="Price watch dashboard" width="95%"></p>
+
+Price drops in green, rises in red, new products, delisted products and sell-outs, all in one glance.
+
+## ⚡ The whole thing in three commands
+
+<p align="center"><img src="docs/terminal.png" alt="Scrape, compare, test" width="90%"></p>
 
 ```bash
-python -m scraper.books --pages 2 --csv books.csv
-# saved 40 books to books.csv
+python -m scraper.books --pages 3 --csv docs/run-1.csv      # 1. collect
+python -m scraper.report --old docs/run-1.csv \
+       --new docs/run-2.csv --html docs/report.html          # 2. compare + dashboard
+python -m unittest                                           # 3. prove it works
 ```
 
-Sample output ([docs/sample-output.csv](docs/sample-output.csv)):
+Demo target: [books.toscrape.com](https://books.toscrape.com), a public sandbox built for scraping practice.
 
-| title | price | currency | rating | in_stock |
-|---|---|---|---|---|
-| A Light in the Attic | 51.77 | GBP | 3 | True |
-| Tipping the Velvet | 53.74 | GBP | 1 | True |
-| Soumission | 50.1 | GBP | 1 | True |
+## 🔁 How a run works
 
-### Send it to Google Sheets
+```mermaid
+flowchart LR
+    R{🤖 robots.txt<br>says OK?} -->|no| STOP([✋ Stop politely])
+    R -->|yes| P[📄 Fetch page]
+    P -->|429 / 5xx / network| W[⏳ Wait 2s, 4s…<br>retry]
+    W --> P
+    P --> X[🔍 Parse listings]
+    X --> D[🧹 Drop duplicates]
+    D -->|next page?| Z[😴 Pause 1s] --> P
+    D -->|last page| O[(💾 CSV / Google Sheet)]
+    O --> C[⚖️ Compare with last run]
+    C --> H[📊 Dashboard]
+```
+
+## 🤝 A good citizen, built not to break
+
+| | Feature | Why it matters |
+|---|---|---|
+| 🤖 | Checks `robots.txt` first | Stops if the site says no |
+| 😴 | Pauses between pages and caps the page count | Never hammers anyone's server |
+| 🔁 | Retries 429 / 5xx / network errors with growing waits | Survives a flaky afternoon |
+| 🚫 | A 404 fails fast | Doesn't waste time retrying what's gone |
+| ♻️ | De-duplicates by URL | Even if pagination loops back on itself |
+| ✂️ | Full titles from the link, not the `"A Light in the ..."` text | Clean data, no truncation |
+| 💷 | UTF-8 with BOM | Excel shows £, € and accents properly |
+| 🔒 | HTML-escapes everything in the dashboard | A product called `<script>` can't hijack your report |
+
+## 📗 Send it to Google Sheets
 
 ```bash
 pip install gspread
-python -m scraper.books --pages 5 --sheet-url "https://docs.google.com/spreadsheets/d/..." --creds service-account.json
+python -m scraper.books --pages 5 \
+  --sheet-url "https://docs.google.com/spreadsheets/d/..." --creds service-account.json
 ```
 
-Share the sheet with the service account's email first. Keep the JSON key out of git (`.gitignore` covers it).
-Run it on a schedule with Windows Task Scheduler, cron or GitHub Actions for a sheet that stays up to date.
+Share the sheet with the service account's email first. The key file stays out of git (`.gitignore` covers it).
+Run it daily with Task Scheduler, cron or GitHub Actions and the sheet keeps itself up to date.
 
-## Built to be a good citizen and not to break
+<details>
+<summary><b>🔧 Point it at a different website</b></summary>
 
-- **Checks robots.txt** before starting, and stops if the site says no.
-- **Polite pacing**: a pause between pages (default 1 second), and a page limit.
-- **Retries** network errors and 429/5xx responses with growing waits; a 404 fails fast instead.
-- **No duplicates**, even if pagination loops back.
-- **Full titles** taken from the link attribute, not the truncated text on the page.
-- **Excel-friendly CSV**: UTF-8 with BOM, so £, € and accents display correctly.
+Only `parse_page()` knows the site's layout. Teach it the new listing markup and everything else keeps working:
+fetching, retries, pagination, de-duplication, CSV, Sheets and the dashboard.
 
-## Adapt it to another site
+Only scrape public data, follow the site's terms, and never collect personal information.
+</details>
 
-Only `parse_page()` knows the site's layout. Point it at the new listing markup and keep everything else:
-fetching, retries, pagination, de-duplication and output. Only scrape public data, follow the site's terms, and
-never collect personal information.
+<details>
+<summary><b>🧪 What the 23 tests cover</b></summary>
 
-## Tested
+Tests run against saved copies of real pages (first and last), so they're fast and never touch the site:
 
-```bash
-python -m unittest   # 15 tests
-```
+- parsing: 20 books per page, full titles, ratings, stock, absolute URLs, the last page has no "next"
+- prices in £, $ and € (and the classic `Â£` encoding glitch)
+- pagination, page limits and loops, polite pauses
+- retries with backoff, giving up, 404s not retried
+- CSV round-trips with symbols, Sheets needing credentials, robots.txt blocking
+- comparisons: new, gone, price up/down, sold out, unchanged runs, empty runs
+- dashboard escaping and rendering
+</details>
 
-Runs against saved copies of real pages (first and last page), so tests are fast and don't hit the site:
-parsing, prices in several currencies, pagination to the last page, page limits, duplicate loops, retry and
-give-up behavior, 404 handling, CSV symbols, robots.txt blocking and missing Sheets credentials.
+<sub>About the demo data: the sandbox's prices never change, so `docs/run-2.csv` is made by
+[`demo/simulate_next_run.py`](demo/simulate_next_run.py) from a real run, with a few deterministic changes. On a real
+store, the second run is simply tomorrow's scrape.</sub>
 
-## Need data collected for your business?
+---
 
-A sample build by **Scout Studios**, made with Claude Code. I build scrapers that feed Google Sheets, CSV or a
-dashboard, on a schedule, with alerts when something changes. Find Scout Studios on Upwork or Fiverr.
+<p align="center">
+<b>Need data collected for your business?</b><br>
+A sample build by <b>Scout Studios</b>, made with Claude Code. I build scrapers that feed Google Sheets,<br>
+CSV or a dashboard, on a schedule, with alerts when something changes.<br>
+<b>Find Scout Studios on Upwork or Fiverr.</b>
+</p>
 
-## License
-
-MIT
+<p align="center"><sub>MIT licensed</sub></p>
